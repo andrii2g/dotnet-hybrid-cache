@@ -1,0 +1,362 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CentralizedHybridCache.Tests;
+
+public sealed class AppCacheTests
+{
+    [Fact]
+    public async Task GetOrCreateAsync_RepeatedCalls_ShouldCallFactoryOnce()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "by-id", 1);
+        var factoryCalls = 0;
+
+        var first = await cache.GetOrCreateAsync(
+            key,
+            CachePolicyNames.Short,
+            token =>
+            {
+                factoryCalls++;
+                return ValueTask.FromResult("value-1");
+            },
+            cancellationToken: CancellationToken.None);
+
+        var second = await cache.GetOrCreateAsync(
+            key,
+            CachePolicyNames.Short,
+            token =>
+            {
+                factoryCalls++;
+                return ValueTask.FromResult("value-2");
+            },
+            cancellationToken: CancellationToken.None);
+
+        Assert.Equal("value-1", first);
+        Assert.Equal("value-1", second);
+        Assert.Equal(1, factoryCalls);
+    }
+
+    [Fact]
+    public async Task GetOrCreateAsync_ConcurrentCalls_ShouldCallFactoryOnce()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "stampede", 1);
+        var factoryCalls = 0;
+
+        var tasks = Enumerable.Range(0, 50)
+            .Select(_ => cache.GetOrCreateAsync(
+                key,
+                CachePolicyNames.Short,
+                async token =>
+                {
+                    Interlocked.Increment(ref factoryCalls);
+                    await Task.Delay(25, token);
+                    return "shared";
+                },
+                cancellationToken: CancellationToken.None).AsTask())
+            .ToArray();
+
+        var results = await Task.WhenAll(tasks);
+
+        Assert.All(results, result => Assert.Equal("shared", result));
+        Assert.Equal(1, factoryCalls);
+    }
+
+    [Fact]
+    public async Task RemoveAsync_ShouldInvalidateKey()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "remove", 1);
+        var factoryCalls = 0;
+
+        _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-1");
+        });
+
+        _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-2");
+        });
+
+        await cache.RemoveAsync(key);
+
+        var third = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-3");
+        });
+
+        Assert.Equal("value-3", third);
+        Assert.Equal(2, factoryCalls);
+    }
+
+    [Fact]
+    public async Task RemoveByTagAsync_ShouldTreatTaggedEntryAsMissAfterInvalidation()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "tagged", 1);
+        var factoryCalls = 0;
+
+        _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-1");
+        }, tags: ["products"]);
+
+        await cache.RemoveByTagAsync("products");
+
+        var result = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-2");
+        }, tags: ["products"]);
+
+        Assert.Equal("value-2", result);
+        Assert.Equal(2, factoryCalls);
+    }
+
+    [Fact]
+    public async Task GetOrCreateNullableAsync_WhenFactoryReturnsNull_ShouldUseNegativePolicy()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "nullable", 1);
+        var factoryCalls = 0;
+
+        var first = await cache.GetOrCreateNullableAsync(
+            key,
+            CachePolicyNames.Long,
+            CachePolicyNames.NegativeShort,
+            _ =>
+            {
+                factoryCalls++;
+                return ValueTask.FromResult<string?>(null);
+            });
+
+        var second = await cache.GetOrCreateNullableAsync(
+            key,
+            CachePolicyNames.Long,
+            CachePolicyNames.NegativeShort,
+            _ =>
+            {
+                factoryCalls++;
+                return ValueTask.FromResult<string?>(null);
+            });
+
+        Assert.Null(first);
+        Assert.Null(second);
+        Assert.Equal(1, factoryCalls);
+    }
+
+    [Fact]
+    public async Task GetOrCreateNullableAsync_WhenNegativeEntryExpires_ShouldExecuteFactoryAgain()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "nullable-expiry", 1);
+        var factoryCalls = 0;
+
+        _ = await cache.GetOrCreateNullableAsync(
+            key,
+            CachePolicyNames.Long,
+            CachePolicyNames.NegativeShort,
+            _ =>
+            {
+                factoryCalls++;
+                return ValueTask.FromResult<string?>(null);
+            });
+
+        await Task.Delay(250);
+
+        _ = await cache.GetOrCreateNullableAsync(
+            key,
+            CachePolicyNames.Long,
+            CachePolicyNames.NegativeShort,
+            _ =>
+            {
+                factoryCalls++;
+                return ValueTask.FromResult<string?>(null);
+            });
+
+        Assert.Equal(2, factoryCalls);
+    }
+
+    [Fact]
+    public async Task SetAsync_ShouldStoreValueUsingNamedPolicy()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "set", 1);
+        var factoryCalls = 0;
+
+        await cache.SetAsync(key, "preset", CachePolicyNames.Short, tags: ["products"]);
+
+        var result = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("from-factory");
+        }, tags: ["products"]);
+
+        Assert.Equal("preset", result);
+        Assert.Equal(0, factoryCalls);
+    }
+
+    [Fact]
+    public async Task RemoveByTagsAsync_ShouldInvalidateEntriesForAnySpecifiedTag()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var firstKey = keys.FromParts("products", "category", 1);
+        var secondKey = keys.FromParts("products", "category", 2);
+        var firstCalls = 0;
+        var secondCalls = 0;
+
+        _ = await cache.GetOrCreateAsync(firstKey, CachePolicyNames.Short, _ =>
+        {
+            firstCalls++;
+            return ValueTask.FromResult("first-1");
+        }, tags: ["products", "category:a"]);
+
+        _ = await cache.GetOrCreateAsync(secondKey, CachePolicyNames.Short, _ =>
+        {
+            secondCalls++;
+            return ValueTask.FromResult("second-1");
+        }, tags: ["products", "category:b"]);
+
+        await cache.RemoveByTagsAsync(["category:a", "category:b"]);
+
+        var first = await cache.GetOrCreateAsync(firstKey, CachePolicyNames.Short, _ =>
+        {
+            firstCalls++;
+            return ValueTask.FromResult("first-2");
+        }, tags: ["products", "category:a"]);
+
+        var second = await cache.GetOrCreateAsync(secondKey, CachePolicyNames.Short, _ =>
+        {
+            secondCalls++;
+            return ValueTask.FromResult("second-2");
+        }, tags: ["products", "category:b"]);
+
+        Assert.Equal("first-2", first);
+        Assert.Equal("second-2", second);
+        Assert.Equal(2, firstCalls);
+        Assert.Equal(2, secondCalls);
+    }
+
+    [Fact]
+    public async Task RemoveByTagsAsync_ShouldNormalizeAndDeduplicateTags()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "dedupe", 1);
+        var factoryCalls = 0;
+
+        _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-1");
+        }, tags: ["products"]);
+
+        await cache.RemoveByTagsAsync([" Products ", "products", "PRODUCTS"]);
+
+        var result = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-2");
+        }, tags: ["products"]);
+
+        Assert.Equal("value-2", result);
+        Assert.Equal(2, factoryCalls);
+    }
+
+    [Fact]
+    public async Task RemoveAllAsync_ShouldUseWildcardInternally()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        var key = keys.FromParts("products", "all", 1);
+        var factoryCalls = 0;
+
+        _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-1");
+        }, tags: ["products"]);
+
+        await cache.RemoveAllAsync();
+
+        var result = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
+        {
+            factoryCalls++;
+            return ValueTask.FromResult("value-2");
+        }, tags: ["products"]);
+
+        Assert.Equal("value-2", result);
+        Assert.Equal(2, factoryCalls);
+    }
+
+    [Fact]
+    public async Task AppCache_WhenDefaultCacheKeyPassed_ShouldThrow()
+    {
+        using var provider = CreateServiceProvider();
+        var cache = provider.GetRequiredService<IAppCache>();
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await cache.GetOrCreateAsync(default, CachePolicyNames.Short, _ => ValueTask.FromResult("value")));
+
+        Assert.Contains("Cache key cannot be empty", exception.Message, StringComparison.Ordinal);
+    }
+
+    private static ServiceProvider CreateServiceProvider()
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            [$"{CentralizedHybridCacheOptions.SectionName}:KeyPrefix"] = "app:v1",
+            [$"{CentralizedHybridCacheOptions.SectionName}:MaximumPayloadBytes"] = "1048576",
+            [$"{CentralizedHybridCacheOptions.SectionName}:MaximumKeyLength"] = "1024",
+            [$"{CentralizedHybridCacheOptions.SectionName}:ThrowOnMissingPolicy"] = "true",
+            [$"{CentralizedHybridCacheOptions.SectionName}:DefaultPolicy:ExpirationSeconds"] = "60",
+            [$"{CentralizedHybridCacheOptions.SectionName}:DefaultPolicy:LocalExpirationSeconds"] = "60",
+            [$"{CentralizedHybridCacheOptions.SectionName}:Policies:short:ExpirationSeconds"] = "30",
+            [$"{CentralizedHybridCacheOptions.SectionName}:Policies:short:LocalExpirationSeconds"] = "30",
+            [$"{CentralizedHybridCacheOptions.SectionName}:Policies:long:ExpirationSeconds"] = "60",
+            [$"{CentralizedHybridCacheOptions.SectionName}:Policies:long:LocalExpirationSeconds"] = "60",
+            [$"{CentralizedHybridCacheOptions.SectionName}:Policies:negative.short:ExpirationSeconds"] = "0",
+            [$"{CentralizedHybridCacheOptions.SectionName}:Policies:negative.short:LocalExpirationSeconds"] = "0"
+        };
+
+        // Use a very short negative cache policy so expiry tests stay fast.
+        settings[$"{CentralizedHybridCacheOptions.SectionName}:Policies:negative.short:ExpirationSeconds"] = "1";
+        settings[$"{CentralizedHybridCacheOptions.SectionName}:Policies:negative.short:LocalExpirationSeconds"] = "1";
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(settings)
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddCentralizedHybridCache(configuration);
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
+    }
+}
