@@ -159,6 +159,8 @@ public sealed class AppCache(
     private static TimeSpan GetNegativeLifetime(HybridCacheEntryOptions options)
     {
         var expiration = options.Expiration;
-        return expiration is > TimeSpan.Zero ? expiration.Value : TimeSpan.FromSeconds(1);
+        return expiration.HasValue && expiration.Value > TimeSpan.Zero
+            ? expiration.Value
+            : TimeSpan.FromSeconds(1);
     }
 }

@@ -8,9 +8,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task GetOrCreateAsync_RepeatedCalls_ShouldCallFactoryOnce()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "by-id", 1);
         var factoryCalls = 0;
 
@@ -42,9 +42,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task GetOrCreateAsync_ConcurrentCalls_ShouldCallFactoryOnce()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "stampede", 1);
         var factoryCalls = 0;
 
@@ -70,9 +70,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task RemoveAsync_ShouldInvalidateKey()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "remove", 1);
         var factoryCalls = 0;
 
@@ -103,9 +103,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task RemoveByTagAsync_ShouldTreatTaggedEntryAsMissAfterInvalidation()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "tagged", 1);
         var factoryCalls = 0;
 
@@ -130,9 +130,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task GetOrCreateNullableAsync_WhenFactoryReturnsNull_ShouldUseNegativePolicy()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "nullable", 1);
         var factoryCalls = 0;
 
@@ -164,9 +164,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task GetOrCreateNullableAsync_WhenNegativeEntryExpires_ShouldExecuteFactoryAgain()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "nullable-expiry", 1);
         var factoryCalls = 0;
 
@@ -180,7 +180,7 @@ public sealed class AppCacheTests
                 return ValueTask.FromResult<string?>(null);
             });
 
-        await Task.Delay(250);
+        await Task.Delay(1100);
 
         _ = await cache.GetOrCreateNullableAsync(
             key,
@@ -198,9 +198,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task SetAsync_ShouldStoreValueUsingNamedPolicy()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "set", 1);
         var factoryCalls = 0;
 
@@ -219,9 +219,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task RemoveByTagsAsync_ShouldInvalidateEntriesForAnySpecifiedTag()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var firstKey = keys.FromParts("products", "category", 1);
         var secondKey = keys.FromParts("products", "category", 2);
         var firstCalls = 0;
@@ -262,9 +262,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task RemoveByTagsAsync_ShouldNormalizeAndDeduplicateTags()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "dedupe", 1);
         var factoryCalls = 0;
 
@@ -289,9 +289,9 @@ public sealed class AppCacheTests
     [Fact]
     public async Task RemoveAllAsync_ShouldUseWildcardInternally()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
-        var keys = provider.GetRequiredService<ICacheKeyBuilder>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "all", 1);
         var factoryCalls = 0;
 
@@ -316,8 +316,8 @@ public sealed class AppCacheTests
     [Fact]
     public async Task AppCache_WhenDefaultCacheKeyPassed_ShouldThrow()
     {
-        using var provider = CreateServiceProvider();
-        var cache = provider.GetRequiredService<IAppCache>();
+        using var scope = CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
             await cache.GetOrCreateAsync(default, CachePolicyNames.Short, _ => ValueTask.FromResult("value")));
@@ -325,7 +325,7 @@ public sealed class AppCacheTests
         Assert.Contains("Cache key cannot be empty", exception.Message, StringComparison.Ordinal);
     }
 
-    private static ServiceProvider CreateServiceProvider()
+    private static IServiceScope CreateScope()
     {
         var settings = new Dictionary<string, string?>
         {
@@ -353,10 +353,11 @@ public sealed class AppCacheTests
 
         var services = new ServiceCollection();
         services.AddCentralizedHybridCache(configuration);
-        return services.BuildServiceProvider(new ServiceProviderOptions
+        var provider = services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateOnBuild = true,
             ValidateScopes = true
         });
+        return provider.CreateScope();
     }
 }

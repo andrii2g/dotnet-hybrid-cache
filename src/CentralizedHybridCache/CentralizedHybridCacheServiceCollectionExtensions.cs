@@ -22,6 +22,7 @@ public static class CentralizedHybridCacheServiceCollectionExtensions
             .Bind(section)
             .ValidateOnStart();
 
+        services.AddLogging();
         services.AddSingleton<IValidateOptions<CentralizedHybridCacheOptions>, CentralizedHybridCacheOptionsValidator>();
 
         services.AddHybridCache(hybridOptions =>
