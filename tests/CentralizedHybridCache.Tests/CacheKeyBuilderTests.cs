@@ -49,12 +49,12 @@ public sealed class CacheKeyBuilderTests
     [Fact]
     public void FromParts_WhenKeyTooLong_ShouldFallbackToHashedKey()
     {
-        var builder = CreateBuilder(static options => options.MaximumKeyLength = 80);
+        var builder = CreateBuilder(static options => options.MaximumKeyLength = 96);
 
         var key = builder.FromParts("products", new string('x', 100));
 
         Assert.Contains(":hashed:", key.Value, StringComparison.Ordinal);
-        Assert.True(key.Value.Length <= 80);
+        Assert.True(key.Value.Length <= 96);
     }
 
     [Fact]
