@@ -1,2 +1,14 @@
 <Solution>
+  <Folder Name="/demo/">
+    <Project Path="demo/CentralizedHybridCache.DemoApi/CentralizedHybridCache.DemoApi.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/CentralizedHybridCache.StackExchangeRedis/CentralizedHybridCache.StackExchangeRedis.csproj" />
+    <Project Path="src/CentralizedHybridCache/CentralizedHybridCache.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CentralizedHybridCache.DemoApi.Tests/CentralizedHybridCache.DemoApi.Tests.csproj" />
+    <Project Path="tests/CentralizedHybridCache.StackExchangeRedis.Tests/CentralizedHybridCache.StackExchangeRedis.Tests.csproj" />
+    <Project Path="tests/CentralizedHybridCache.Tests/CentralizedHybridCache.Tests.csproj" />
+  </Folder>
 </Solution>

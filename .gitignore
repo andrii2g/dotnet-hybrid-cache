@@ -3,7 +3,9 @@ obj/
 .vs/
 .vscode/
 .idea/
+*.csproj.user
 .dotnet-home/
 .nuget-packages/
 TestResults/
 artifacts/
+*.user
