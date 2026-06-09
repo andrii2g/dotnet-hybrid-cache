@@ -12,6 +12,7 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "by-id", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
         var first = await cache.GetOrCreateAsync(
@@ -22,7 +23,7 @@ public sealed class AppCacheTests
                 factoryCalls++;
                 return ValueTask.FromResult("value-1");
             },
-            cancellationToken: CancellationToken.None);
+            cancellationToken: ct);
 
         var second = await cache.GetOrCreateAsync(
             key,
@@ -32,7 +33,7 @@ public sealed class AppCacheTests
                 factoryCalls++;
                 return ValueTask.FromResult("value-2");
             },
-            cancellationToken: CancellationToken.None);
+            cancellationToken: ct);
 
         Assert.Equal("value-1", first);
         Assert.Equal("value-1", second);
@@ -46,6 +47,7 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "stampede", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
         var tasks = Enumerable.Range(0, 50)
@@ -58,7 +60,7 @@ public sealed class AppCacheTests
                     await Task.Delay(25, token);
                     return "shared";
                 },
-                cancellationToken: CancellationToken.None).AsTask())
+                cancellationToken: ct).AsTask())
             .ToArray();
 
         var results = await Task.WhenAll(tasks);
@@ -74,27 +76,28 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "remove", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
         _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-1");
-        });
+        }, cancellationToken: ct);
 
         _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-2");
-        });
+        }, cancellationToken: ct);
 
-        await cache.RemoveAsync(key);
+        await cache.RemoveAsync(key, ct);
 
         var third = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-3");
-        });
+        }, cancellationToken: ct);
 
         Assert.Equal("value-3", third);
         Assert.Equal(2, factoryCalls);
@@ -107,21 +110,22 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "tagged", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
         _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-1");
-        }, tags: ["products"]);
+        }, tags: ["products"], cancellationToken: ct);
 
-        await cache.RemoveByTagAsync("products");
+        await cache.RemoveByTagAsync("products", ct);
 
         var result = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-2");
-        }, tags: ["products"]);
+        }, tags: ["products"], cancellationToken: ct);
 
         Assert.Equal("value-2", result);
         Assert.Equal(2, factoryCalls);
@@ -134,6 +138,7 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "nullable", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
         var first = await cache.GetOrCreateNullableAsync(
@@ -144,7 +149,8 @@ public sealed class AppCacheTests
             {
                 factoryCalls++;
                 return ValueTask.FromResult<string?>(null);
-            });
+            },
+            cancellationToken: ct);
 
         var second = await cache.GetOrCreateNullableAsync(
             key,
@@ -154,7 +160,8 @@ public sealed class AppCacheTests
             {
                 factoryCalls++;
                 return ValueTask.FromResult<string?>(null);
-            });
+            },
+            cancellationToken: ct);
 
         Assert.Null(first);
         Assert.Null(second);
@@ -168,6 +175,7 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "nullable-expiry", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
         _ = await cache.GetOrCreateNullableAsync(
@@ -178,9 +186,10 @@ public sealed class AppCacheTests
             {
                 factoryCalls++;
                 return ValueTask.FromResult<string?>(null);
-            });
+            },
+            cancellationToken: ct);
 
-        await Task.Delay(1100);
+        await Task.Delay(1100, ct);
 
         _ = await cache.GetOrCreateNullableAsync(
             key,
@@ -190,7 +199,8 @@ public sealed class AppCacheTests
             {
                 factoryCalls++;
                 return ValueTask.FromResult<string?>(null);
-            });
+            },
+            cancellationToken: ct);
 
         Assert.Equal(2, factoryCalls);
     }
@@ -202,15 +212,16 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "set", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
-        await cache.SetAsync(key, "preset", CachePolicyNames.Short, tags: ["products"]);
+        await cache.SetAsync(key, "preset", CachePolicyNames.Short, tags: ["products"], cancellationToken: ct);
 
         var result = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("from-factory");
-        }, tags: ["products"]);
+        }, tags: ["products"], cancellationToken: ct);
 
         Assert.Equal("preset", result);
         Assert.Equal(0, factoryCalls);
@@ -224,6 +235,7 @@ public sealed class AppCacheTests
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var firstKey = keys.FromParts("products", "category", 1);
         var secondKey = keys.FromParts("products", "category", 2);
+        var ct = TestContext.Current.CancellationToken;
         var firstCalls = 0;
         var secondCalls = 0;
 
@@ -231,27 +243,27 @@ public sealed class AppCacheTests
         {
             firstCalls++;
             return ValueTask.FromResult("first-1");
-        }, tags: ["products", "category:a"]);
+        }, tags: ["products", "category:a"], cancellationToken: ct);
 
         _ = await cache.GetOrCreateAsync(secondKey, CachePolicyNames.Short, _ =>
         {
             secondCalls++;
             return ValueTask.FromResult("second-1");
-        }, tags: ["products", "category:b"]);
+        }, tags: ["products", "category:b"], cancellationToken: ct);
 
-        await cache.RemoveByTagsAsync(["category:a", "category:b"]);
+        await cache.RemoveByTagsAsync(["category:a", "category:b"], ct);
 
         var first = await cache.GetOrCreateAsync(firstKey, CachePolicyNames.Short, _ =>
         {
             firstCalls++;
             return ValueTask.FromResult("first-2");
-        }, tags: ["products", "category:a"]);
+        }, tags: ["products", "category:a"], cancellationToken: ct);
 
         var second = await cache.GetOrCreateAsync(secondKey, CachePolicyNames.Short, _ =>
         {
             secondCalls++;
             return ValueTask.FromResult("second-2");
-        }, tags: ["products", "category:b"]);
+        }, tags: ["products", "category:b"], cancellationToken: ct);
 
         Assert.Equal("first-2", first);
         Assert.Equal("second-2", second);
@@ -266,21 +278,22 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "dedupe", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
         _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-1");
-        }, tags: ["products"]);
+        }, tags: ["products"], cancellationToken: ct);
 
-        await cache.RemoveByTagsAsync([" Products ", "products", "PRODUCTS"]);
+        await cache.RemoveByTagsAsync([" Products ", "products", "PRODUCTS"], ct);
 
         var result = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-2");
-        }, tags: ["products"]);
+        }, tags: ["products"], cancellationToken: ct);
 
         Assert.Equal("value-2", result);
         Assert.Equal(2, factoryCalls);
@@ -293,21 +306,22 @@ public sealed class AppCacheTests
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
         var keys = scope.ServiceProvider.GetRequiredService<ICacheKeyBuilder>();
         var key = keys.FromParts("products", "all", 1);
+        var ct = TestContext.Current.CancellationToken;
         var factoryCalls = 0;
 
         _ = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-1");
-        }, tags: ["products"]);
+        }, tags: ["products"], cancellationToken: ct);
 
-        await cache.RemoveAllAsync();
+        await cache.RemoveAllAsync(ct);
 
         var result = await cache.GetOrCreateAsync(key, CachePolicyNames.Short, _ =>
         {
             factoryCalls++;
             return ValueTask.FromResult("value-2");
-        }, tags: ["products"]);
+        }, tags: ["products"], cancellationToken: ct);
 
         Assert.Equal("value-2", result);
         Assert.Equal(2, factoryCalls);
@@ -318,9 +332,10 @@ public sealed class AppCacheTests
     {
         using var scope = CreateScope();
         var cache = scope.ServiceProvider.GetRequiredService<IAppCache>();
+        var ct = TestContext.Current.CancellationToken;
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
-            await cache.GetOrCreateAsync(default, CachePolicyNames.Short, _ => ValueTask.FromResult("value")));
+            await cache.GetOrCreateAsync(default, CachePolicyNames.Short, _ => ValueTask.FromResult("value"), cancellationToken: ct));
 
         Assert.Contains("Cache key cannot be empty", exception.Message, StringComparison.Ordinal);
     }
