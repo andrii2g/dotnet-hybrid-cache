@@ -28,16 +28,16 @@
 
   <ItemGroup>
     <Reference Include="CentralizedHybridCache.DemoApi">
-      <HintPath>..\..\demo\CentralizedHybridCache.DemoApi\bin\Debug\net10.0\CentralizedHybridCache.DemoApi.dll</HintPath>
+      <HintPath>..\..\demo\CentralizedHybridCache.DemoApi\bin\$(Configuration)\net10.0\CentralizedHybridCache.DemoApi.dll</HintPath>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\demo\CentralizedHybridCache.DemoApi\bin\Debug\net10.0\CentralizedHybridCache.DemoApi.deps.json">
+    <None Include="..\..\demo\CentralizedHybridCache.DemoApi\bin\$(Configuration)\net10.0\CentralizedHybridCache.DemoApi.deps.json">
       <Link>CentralizedHybridCache.DemoApi.deps.json</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="..\..\demo\CentralizedHybridCache.DemoApi\bin\Debug\net10.0\CentralizedHybridCache.DemoApi.runtimeconfig.json">
+    <None Include="..\..\demo\CentralizedHybridCache.DemoApi\bin\$(Configuration)\net10.0\CentralizedHybridCache.DemoApi.runtimeconfig.json">
       <Link>CentralizedHybridCache.DemoApi.runtimeconfig.json</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

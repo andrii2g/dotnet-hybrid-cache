@@ -7,7 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CentralizedHybridCache\CentralizedHybridCache.csproj" />
     <Reference Include="CentralizedHybridCache.StackExchangeRedis">
-      <HintPath>..\..\src\CentralizedHybridCache.StackExchangeRedis\bin\Debug\net10.0\CentralizedHybridCache.StackExchangeRedis.dll</HintPath>
+      <HintPath>..\..\src\CentralizedHybridCache.StackExchangeRedis\bin\$(Configuration)\net10.0\CentralizedHybridCache.StackExchangeRedis.dll</HintPath>
     </Reference>
   </ItemGroup>
 
