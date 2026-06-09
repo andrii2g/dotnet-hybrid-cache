@@ -40,7 +40,7 @@ public sealed class CacheKeyBuilder(
     private CacheKey Build(IEnumerable<string> normalizedParts)
     {
         var normalizedPartList = normalizedParts.ToArray();
-        var prefix = NormalizePart(_options.KeyPrefix);
+        var prefix = NormalizePrefix(_options.KeyPrefix);
         if (prefix.Length == 0)
         {
             throw new InvalidOperationException("KeyPrefix cannot normalize to an empty string.");
@@ -87,6 +87,19 @@ public sealed class CacheKeyBuilder(
         return string.Join('-', normalized.Split(
             [' ', '\t', '\r', '\n'],
             StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static string NormalizePrefix(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        return string.Join(':', value
+            .Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(NormalizePart)
+            .Where(static part => part.Length > 0));
     }
 
     private static string Sha256(string value)
