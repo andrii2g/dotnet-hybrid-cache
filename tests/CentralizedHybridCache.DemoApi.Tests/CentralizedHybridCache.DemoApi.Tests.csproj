@@ -13,6 +13,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio">
@@ -26,7 +27,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\demo\CentralizedHybridCache.DemoApi\CentralizedHybridCache.DemoApi.csproj" />
+    <Reference Include="CentralizedHybridCache.DemoApi">
+      <HintPath>..\..\demo\CentralizedHybridCache.DemoApi\bin\Debug\net10.0\CentralizedHybridCache.DemoApi.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\demo\CentralizedHybridCache.DemoApi\bin\Debug\net10.0\CentralizedHybridCache.DemoApi.deps.json">
+      <Link>CentralizedHybridCache.DemoApi.deps.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\demo\CentralizedHybridCache.DemoApi\bin\Debug\net10.0\CentralizedHybridCache.DemoApi.runtimeconfig.json">
+      <Link>CentralizedHybridCache.DemoApi.runtimeconfig.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

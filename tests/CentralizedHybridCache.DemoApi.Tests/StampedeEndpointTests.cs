@@ -1,16 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-
 namespace CentralizedHybridCache.DemoApi.Tests;
 
-public sealed class StampedeEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class StampedeEndpointTests : IClassFixture<DemoApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly DemoApiFactory _factory;
 
-    public StampedeEndpointTests(WebApplicationFactory<Program> factory)
+    public StampedeEndpointTests(DemoApiFactory factory)
     {
-        _factory = factory.WithWebHostBuilder(_ => { });
+        _factory = factory;
     }
 
     [Fact]
@@ -22,10 +20,12 @@ public sealed class StampedeEndpointTests : IClassFixture<WebApplicationFactory<
         var reset = await client.PostAsync("/demo/reset", content: null, ct);
         reset.EnsureSuccessStatusCode();
 
-        var result = await client.PostFromJsonAsync<object, StampedeResponse>(
+        var response = await client.PostAsJsonAsync(
             "/demo/stampede/1?concurrency=50",
             value: new { },
             cancellationToken: ct);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<StampedeResponse>(ct);
 
         Assert.NotNull(result);
         Assert.Equal(1, result.ProductId);

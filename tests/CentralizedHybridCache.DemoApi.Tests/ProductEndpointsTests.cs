@@ -1,16 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-
 namespace CentralizedHybridCache.DemoApi.Tests;
 
-public sealed class ProductEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ProductEndpointsTests : IClassFixture<DemoApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly DemoApiFactory _factory;
 
-    public ProductEndpointsTests(WebApplicationFactory<Program> factory)
+    public ProductEndpointsTests(DemoApiFactory factory)
     {
-        _factory = factory.WithWebHostBuilder(_ => { });
+        _factory = factory;
     }
 
     [Fact]
