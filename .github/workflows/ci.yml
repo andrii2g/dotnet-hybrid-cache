@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Restore core library
+        run: dotnet restore src/CentralizedHybridCache/CentralizedHybridCache.csproj --configfile NuGet.Config
+
+      - name: Restore redis library
+        run: dotnet restore src/CentralizedHybridCache.StackExchangeRedis/CentralizedHybridCache.StackExchangeRedis.csproj --configfile NuGet.Config
+
+      - name: Restore demo api
+        run: dotnet restore demo/CentralizedHybridCache.DemoApi/CentralizedHybridCache.DemoApi.csproj --configfile NuGet.Config
+
+      - name: Restore tests
+        run: |
+          dotnet restore tests/CentralizedHybridCache.Tests/CentralizedHybridCache.Tests.csproj --configfile NuGet.Config
+          dotnet restore tests/CentralizedHybridCache.StackExchangeRedis.Tests/CentralizedHybridCache.StackExchangeRedis.Tests.csproj --configfile NuGet.Config
+          dotnet restore tests/CentralizedHybridCache.DemoApi.Tests/CentralizedHybridCache.DemoApi.Tests.csproj --configfile NuGet.Config
+
+      - name: Build redis library first
+        run: dotnet build src/CentralizedHybridCache.StackExchangeRedis/CentralizedHybridCache.StackExchangeRedis.csproj --no-restore -c Release
+
+      - name: Build core library
+        run: dotnet build src/CentralizedHybridCache/CentralizedHybridCache.csproj --no-restore -c Release
+
+      - name: Build demo api
+        run: dotnet build demo/CentralizedHybridCache.DemoApi/CentralizedHybridCache.DemoApi.csproj --no-restore -c Release
+
+      - name: Test core library
+        run: dotnet test tests/CentralizedHybridCache.Tests/CentralizedHybridCache.Tests.csproj --no-restore -c Release
+
+      - name: Test redis integration
+        run: dotnet test tests/CentralizedHybridCache.StackExchangeRedis.Tests/CentralizedHybridCache.StackExchangeRedis.Tests.csproj --no-restore -c Release
+
+      - name: Test demo api
+        run: dotnet test tests/CentralizedHybridCache.DemoApi.Tests/CentralizedHybridCache.DemoApi.Tests.csproj --no-restore -c Release
